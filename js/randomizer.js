@@ -80,12 +80,16 @@
 
   const baseStats = (raw) => raw[0] + raw[1] + raw[2] + raw[3] + raw[4] + raw[5];
   const types = (raw) => [raw[6], raw[7]];
-  // Abilities numbered 256+ (mostly Gen 9) are marked with "B2" at 0x39 in the hack's data, but the marker
-  // doesn't say which slot is the high one; the game works that out some other way. So those Pokémon keep
-  // their abilities, and only abilities below 256 are handed out.
-  const hasHighAbility = (raw) => raw[0x39] === 0x42 && raw[0x3a] === 0x32;
-  const getAbilities = (raw) => [raw[0x18], raw[0x19], raw[0x1a]];
-  function setAbilities(raw, abil) { abil.forEach((a, k) => { raw[0x18 + k] = a; }); }
+  // Abilities numbered 256+ (mostly Gen 9): the hack writes "B2" 01 at 0x39-0x3B and one flag byte per
+  // slot at 0x35-0x37 meaning "add 256 to this slot". Those bytes are zero in every other entry.
+  const hasSig = (raw) => raw[0x39] === 0x42 && raw[0x3a] === 0x32;
+  const getAbilities = (raw) => [0, 1, 2].map((k) => raw[0x18 + k] | (hasSig(raw) && raw[0x35 + k] & 1 ? 256 : 0));
+  const canTakeHigh = (raw) => hasSig(raw) || [0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x3b].every((o) => !raw[o]);
+  function setAbilities(raw, abil) {
+    const high = abil.some((a) => a > 255);
+    if (high && !hasSig(raw)) { raw[0x39] = 0x42; raw[0x3a] = 0x32; raw[0x3b] = 1; }
+    abil.forEach((a, k) => { raw[0x18 + k] = a & 255; if (hasSig(raw)) raw[0x35 + k] = a > 255 ? 1 : 0; });
+  }
 
   /** Real species: named, with stats, not Egg / Bad Egg / the original game's form slots. */
   function speciesList(d) {
@@ -289,36 +293,36 @@
     let pool;
     if (o.naturalOnly) {
       const seen = new Set();
-      for (const i of entries) if (!hasHighAbility(d.personal[i])) for (const a of getAbilities(d.personal[i])) if (a) seen.add(a);
+      for (const i of entries) for (const a of getAbilities(d.personal[i])) if (a) seen.add(a);
       pool = [...seen];
     } else pool = names.map((n, i) => i).filter((i) => i > 0 && names[i] && !/^-+$/.test(names[i].trim()) && !names[i].startsWith("#"));
-    pool = pool.filter((a) => a < 256 && !banned.has(a));
+    pool = pool.filter((a) => a < 512 && !banned.has(a));
+    const lowPool = pool.filter((a) => a < 256);
 
     const pre = preEvoMap(d), rootOf = (sp) => { let r = sp, n = 0; while (pre.has(r) && n++ < 10) r = pre.get(r); return r; };
     const chosen = new Map();  // root -> [a1, a2, a3]
-    const fresh = () => {
-      const a = [];
-      while (a.length < 3) { const x = rng.pick(pool); if (!a.includes(x)) a.push(x); }
+    const fresh = (high) => {
+      const p = high ? pool : lowPool, a = [];
+      while (a.length < 3) { const x = rng.pick(p); if (!a.includes(x)) a.push(x); }
       return a;
     };
     log.push("== Abilities ==", "");
-    let kept = 0;
     for (const i of entries) {
-      const raw = d.personal[i], old = getAbilities(raw);
-      if (hasHighAbility(raw)) { kept++; continue; }
+      const raw = d.personal[i], old = getAbilities(raw), high = canTakeHigh(raw);
       if (old.some((a) => formIds.has(a))) continue;  // keep form-changing abilities with their species
       let pick;
       if (o.followEvolutions && i < 1222) {
         const r = rootOf(i);
-        if (!chosen.has(r)) chosen.set(r, fresh());
+        if (!chosen.has(r)) chosen.set(r, fresh(true));
         pick = chosen.get(r);
-      } else pick = fresh();
+        if (!high && pick.some((a) => a > 255)) pick = fresh(false);
+      } else pick = fresh(high);
       const next = [old[0] ? pick[0] : 0, old[1] ? (old[1] === old[0] ? pick[0] : pick[1]) : 0, old[2] ? pick[2] : 0];
       setAbilities(raw, next);
-      const label = (i < d.speciesNames.length && i < 1222 ? d.speciesNames[i] : "Form entry " + i);
+      const label = speciesIds.has(i) ? d.speciesNames[i] : "Form entry " + i;
       log.push(label + ": " + [...new Set(next.filter(Boolean))].map((a) => names[a]).join(" / "));
     }
-    log.push("", kept + " Pokémon with newer abilities (numbered 256 and up) kept their own.", "");
+    log.push("");
   }
 
   /** Apply the chosen options. Returns { blob, log }. */
