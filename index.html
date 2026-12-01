@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BB2 Randomizer</title>
+<meta name="description" content="Randomizer for the Pokémon Black 2 ROM hack Boundless Black 2: wild Pokémon, starters and abilities. Runs entirely in your browser.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img src="icon.png" alt="" width="28" height="28"><div><b>BB2 Randomizer</b><small>Boundless Black 2 · <span class="credit">Created by MRLN</span></small></div></div>
+</header>
+
+<main>
+  <h1>Randomize Boundless Black 2</h1>
+  <p class="lead">Shuffle the wild Pokémon, the starters and every Pokémon's abilities, then download a new copy of the ROM.
+    Everything runs in this page: your ROM never leaves your computer.</p>
+
+  <div class="card" id="romCard">
+    <div class="stepno">1</div>
+    <h2>Your Boundless Black 2 ROM</h2>
+    <p class="muted">Choose your own copy of the game (.nds). The randomized ROM is a new file; your original isn't changed.</p>
+    <div id="romState" class="state"></div>
+    <div class="progress" id="romProgress" hidden><div></div></div>
+    <label class="filebtn">Choose ROM (.nds)…<input type="file" id="romInput" accept=".nds"></label>
+  </div>
+
+  <div class="card disabled" id="optCard">
+    <div class="stepno">2</div>
+    <h2>Options</h2>
+    <div class="opts">
+      <fieldset>
+        <legend>Starters</legend>
+        <label class="radio"><input type="radio" name="starterMode" value="off"> Unchanged</label>
+        <label class="radio"><input type="radio" name="starterMode" value="random"> Random</label>
+        <label class="radio"><input type="radio" name="starterMode" value="basic3" checked> Random, each with two evolutions</label>
+        <label class="radio"><input type="radio" name="starterMode" value="custom"> Choose my own</label>
+        <div id="customStarters" class="custom" hidden>
+          <input list="speciesList" id="cs0" placeholder="Replaces Snivy">
+          <input list="speciesList" id="cs1" placeholder="Replaces Tepig">
+          <input list="speciesList" id="cs2" placeholder="Replaces Oshawott">
+        </div>
+        <p class="hint">The choice screen shows the new Pokémon's picture, cry and type.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Wild Pokémon</legend>
+        <label class="radio"><input type="radio" name="wildMode" value="off"> Unchanged</label>
+        <label class="radio"><input type="radio" name="wildMode" value="area" checked> Random per area <span class="muted">(each Pokémon on a route becomes one new Pokémon)</span></label>
+        <label class="radio"><input type="radio" name="wildMode" value="global"> Same swap everywhere <span class="muted">(every Patrat in the game becomes the same Pokémon)</span></label>
+        <label class="radio"><input type="radio" name="wildMode" value="slot"> Fully random <span class="muted">(every encounter slot on its own)</span></label>
+        <label class="check"><input type="checkbox" id="similar" checked> Similar strength <span class="muted">(base stat total close to the original)</span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Abilities</legend>
+        <label class="radio"><input type="radio" name="abilityMode" value="off"> Unchanged</label>
+        <label class="radio"><input type="radio" name="abilityMode" value="random" checked> Random</label>
+        <label class="check"><input type="checkbox" id="followEvolutions" checked> Same abilities through an evolution line</label>
+        <label class="check"><input type="checkbox" id="naturalOnly" checked> Only abilities some Pokémon already has</label>
+        <label class="check"><input type="checkbox" id="banWonderGuard" checked> No Wonder Guard</label>
+        <label class="check"><input type="checkbox" id="banTrapping" checked> No trapping abilities <span class="muted">(Shadow Tag, Arena Trap, Magnet Pull)</span></label>
+        <label class="check"><input type="checkbox" id="banNegative" checked> No bad abilities <span class="muted">(Truant, Slow Start, Defeatist, Klutz, Stall)</span></label>
+        <p class="hint">Abilities that change a Pokémon's form (Zen Mode, Disguise…) stay with their Pokémon, and so do the
+          ~100 Pokémon that have abilities added in Gen 9.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Which Pokémon can appear</legend>
+        <label class="check"><input type="checkbox" id="noLegendaries" checked> No legendaries, mythicals or Ultra Beasts</label>
+        <label class="check"><input type="checkbox" id="noParadox" checked> No Paradox Pokémon</label>
+        <p class="hint">Applies to random starters and wild Pokémon.</p>
+        <label class="seed">Seed <input id="seed" autocomplete="off" spellcheck="false"> <button id="newSeed" type="button">New</button></label>
+        <p class="hint">The same ROM, options and seed always give the same result.</p>
+      </fieldset>
+    </div>
+    <datalist id="speciesList"></datalist>
+  </div>
+
+  <div class="card disabled" id="goCard">
+    <div class="stepno">3</div>
+    <h2>Randomize</h2>
+    <div class="row gap wrap">
+      <button id="go" class="primary" disabled>Randomize and download ROM</button>
+      <button id="logBtn" hidden>Download log</button>
+    </div>
+    <div class="progress" id="goProgress" hidden><div></div></div>
+    <div id="goState" class="state"></div>
+    <p class="hint">Start a new game on the randomized ROM. Old saves load, but the starter and Pokémon you've already met won't change.</p>
+  </div>
+</main>
+
+<footer class="statusbar">
+  <span class="credit small">Created by MRLN</span>
+  <span class="spacer"></span>
+  <a href="https://landeel.github.io/BB2-Standalone-Save-Editor/" target="_blank" rel="noopener" class="small">Save editor</a>
+  <a href="https://github.com/Landeel/BB2-Randomizer" target="_blank" rel="noopener" class="small">GitHub</a>
+</footer>
+
+<script src="js/util.js"></script>
+<script src="js/rom.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/ndswrite.js"></script>
+<script src="js/randomizer.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
