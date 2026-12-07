@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: mkdir site && cp -r index.html style.css icon.png js site/
+      # New file URLs on every deploy, so browsers never mix cached and new files.
+      - run: |
+          sed -i -E 's#(src|href)="((js|vendor|data)/[^"?]+|style\.css)"#\1="\2?v=${GITHUB_SHA::7}"#g' site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
